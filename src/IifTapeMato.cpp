@@ -38,6 +38,7 @@ IifTapeMato::IifTapeMato(SystemPIO *systemPIO) : IifTape(CM_MATO, TIT_MATO)
 	txByteCounter = 0;
 
 	systemPIO->SetMatoTapeIn(false);
+	skipReadBitOnFlash = false;
 	bit = false;
 }
 //---------------------------------------------------------------------------
@@ -79,9 +80,20 @@ void IifTapeMato::TapeClockService(int ticks, int dur)
 	switch (tapeRxState) {
 		case TP_RX_IDLE :
 			systemPIO->SetMatoTapeIn(false);
+			skipReadBitOnFlash = false;
 			bit = false;
 			tapeTicks = 0;
 			counter = -1;
+			break;
+
+		case TP_RX_DATA :
+			if (flashLoad) {
+				if (--rxTickCounter <= 0) {
+					tapeRxState = TP_RX_LEADER;
+					counter = -1;
+				}
+				return;
+			}
 			break;
 
 		case TP_RX_LEADER :
@@ -110,7 +122,7 @@ void IifTapeMato::TapeClockService(int ticks, int dur)
 				}
 				else {
 					tapeRxState = TP_RX_LOG_1;
-					tapeRxStateNext = TP_RX_BLOCK;
+					tapeRxStateNext = flashLoad ? TP_RX_BLOCK_FLASH : TP_RX_BLOCK;
 				}
 			}
 			else
@@ -169,6 +181,7 @@ void IifTapeMato::TapeClockService(int ticks, int dur)
 			break;
 
 		case TP_RX_BLOCK :
+		case TP_RX_BLOCK_FLASH :
 			if (dataLen == 0) {
 				if (head) {
 					counter = -1;
@@ -184,13 +197,28 @@ void IifTapeMato::TapeClockService(int ticks, int dur)
 				}
 			}
 			else {
+				if (tapeRxState == TP_RX_BLOCK) {
+					byte = *data++;
+					dataLen--;
+				}
+				else
+					skipReadBitOnFlash = true;
+
 				tapeRxState = TP_RX_BYTE;
 				counter = -2;
-				byte = *data++;
-				dataLen--;
 			}
 			break;
 	}
+}
+//---------------------------------------------------------------------------
+bool IifTapeMato::SkipReadBitOnFlash()
+{
+	if (skipReadBitOnFlash) {
+		tapeRxState = TP_RX_BLOCK_FLASH;
+		counter = 1;
+	}
+
+	return skipReadBitOnFlash;
 }
 //---------------------------------------------------------------------------
 #pragma GCC diagnostic pop

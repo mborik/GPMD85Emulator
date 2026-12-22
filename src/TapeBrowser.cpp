@@ -883,7 +883,7 @@ void TTapeBrowser::FillFileList(std::vector<TDialogItem> &data)
 			name[8] = '\0';
 			memcpy(name, blk->cName, 8);
 
-			snprintf(item.name, sizeof(item.name), "%03u/%c %.8s",
+			snprintf(item.name, sizeof(item.name), "%02u/%c %.8s",
 				(unsigned int) blk->bNumber, blk->cType, name);
 			item.start = blk->wStart;
 		}

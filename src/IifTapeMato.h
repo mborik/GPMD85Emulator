@@ -31,9 +31,11 @@ class IifTapeMato : public IifTape {
 	public:
 		IifTapeMato(SystemPIO *systemPIO);
 		void TapeClockService(int ticks, int dur);
+		bool SkipReadBitOnFlash();
 
 	private:
 		SystemPIO *systemPIO;
+		bool skipReadBitOnFlash;
 		int tapeRxStateNext;
 		int tapeTicksNext;
 		int counter;
