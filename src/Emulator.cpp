@@ -589,7 +589,7 @@ void TEmulator::CpuTimerCallback()
 			cpu->SetPC(0xFFF0);
 
 		// tape flash loading - ROM entry-point mappings
-		if (flashload) {
+		if (flashload && ifTape) {
 			// block
 			if (pc == 0x8DC4 || (pc == 0xEDC4 && model == CM_V3)) {
 				val1 = memory->ReadByte((pc & 0xFF00) | 0xD3);
@@ -597,7 +597,7 @@ void TEmulator::CpuTimerCallback()
 				val3 = memory->ReadByte(0x8F89);
 				if (((model != CM_MATO && val1 == 0x23 && val2 == 0xC9) ||
 					(model == CM_MATO && val1 == 0xD6 && val2 == 0x8F && val3 == 0xC9)) &&
-						ifTape->GetTapeBlock(&tapeBlock, &tapeBlockLen) == true) {
+						ifTape->GetTapeBlock(&tapeBlock, &tapeBlockLen)) {
 
 					hl = cpu->GetHL(); // HL = start address
 					de = cpu->GetDE(); // DE = block length - 1
@@ -607,7 +607,7 @@ void TEmulator::CpuTimerCallback()
 						tapeBlockLen = (WORD) (de + 1);
 						crc = 0;
 						for (len = 0; len < tapeBlockLen; len++) {
-							if (cy == true)
+							if (cy)
 								memory->WriteByte(hl, *tapeBlock);
 							crc += *tapeBlock;
 							hl++;
@@ -625,10 +625,7 @@ void TEmulator::CpuTimerCallback()
 						cpu->SetHL(hl);
 						cpu->SetDE(0xFFFF);
 						cpu->SetBC((WORD) ((crc << 8) | (bc & 0xFF)));
-						if (crc  == *tapeBlock)
-							cpu->SetAF((WORD) ((byte << 8) | FLAG_Z));
-						else
-							cpu->SetAF((WORD) ((byte << 8) | FLAG_CY));
+						cpu->SetAF((WORD) ((byte << 8) | ((crc == *tapeBlock) ? FLAG_Z : FLAG_CY)));
 						if (model == CM_MATO)
 							cpu->SetPC((WORD) 0x8F89);
 						else
@@ -647,20 +644,39 @@ void TEmulator::CpuTimerCallback()
 				val2 = memory->ReadByte((pc & 0xFF00) | 0x9B);
 				if (val1 == 0xC5 && val2 == 0xC9) {
 					cy = ifTape->GetTapeByte((BYTE *) &byte);
-					cpu->SetAF((WORD) ((byte << 8) | ((cy == true) ? FLAG_CY : 0)));
+					cpu->SetAF((WORD) ((byte << 8) | (cy ? FLAG_CY : 0)));
 					cpu->SetPC((WORD) ((pc & 0xFF00) | 0x9B));
+				}
+			}
+			// catch the tape start bit read on Mato
+			else if (model == CM_MATO && pc == 0x8F49) {
+				val1 = memory->ReadByte(pc);
+				val2 = memory->ReadByte(0x8D69);
+				if (val1 == 0xDB && val2 == 0xC9) {
+					if (((IifTapeMato *) ifTape)->SkipReadBitOnFlash()) {
+						cpu->SetAF((WORD) FLAG_CY);
+						cpu->SetPC((WORD) 0x8D69);
+					}
+				}
+			}
+			// catch the tape byte read on Mato
+			else if (model == CM_MATO && pc == 0x8EFA) {
+				val1 = memory->ReadByte(pc);
+				val2 = memory->ReadByte(0x8F10);
+				if (val1 == 0xC5 && val2 == 0xC9) {
+					cy = ifTape->GetTapeByte((BYTE *) &byte);
+					cpu->SetAF((WORD) ((byte << 8) | (!cy ? FLAG_Z : 0)));
+					cpu->SetPC((WORD) 0x8F10);
 				}
 			}
 		}
 
 		// catch the tape write on Mato - ROM entry-point mapping
 		if (model == CM_MATO && ifTape && pc == 0x8D6C) {
-			val1 = 0;
 			hl = cpu->GetHL();  // HL = start address
 			de = cpu->GetDE();  // DE = length - 1
 			tapeBlockLen = (WORD) (de + 1);
-			int pos = ifTape->GetSavedBlock(&tapeBlock);
-			tapeBlock += pos;
+			tapeBlock += ifTape->GetSavedBlock(&tapeBlock);
 
 			if (ifTape->GetTxState() == TP_TX_WAIT_HEAD && tapeBlockLen == 14) {
 				*((WORD *) tapeBlock) = (WORD) 63;
@@ -679,9 +695,9 @@ void TEmulator::CpuTimerCallback()
 
 			crc = 0;
 			for (len = 0; len < tapeBlockLen; len++) {
-				val1 = memory->ReadByte(hl);
-				*tapeBlock = val1;
-				crc += val1;
+				val3 = memory->ReadByte(hl);
+				*tapeBlock = val3;
+				crc += val3;
 				hl++;
 				tapeBlock++;
 			}
