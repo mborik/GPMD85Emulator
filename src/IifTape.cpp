@@ -49,7 +49,10 @@ int IifTape::GetTapeIcon()
 //---------------------------------------------------------------------------
 bool IifTape::GetTapeByte(BYTE *byte)
 {
-	if (data && tapeRxState == TP_RX_DATA) {
+	if (data && (
+		ifType != TIT_MATO && tapeRxState == TP_RX_DATA ||
+		ifType == TIT_MATO && (tapeRxState == TP_RX_PULSE_0 || tapeRxState == TP_RX_LOG_1)
+	)) {
 		*byte = *data++;
 		TapeCommand(CMD_PROGRESS, nullptr);
 		if (--dataLen == 0) {
@@ -57,6 +60,8 @@ bool IifTape::GetTapeByte(BYTE *byte)
 			data = NULL;
 			TapeCommand(CMD_NEXT, nullptr);
 		}
+		else if (ifType == TIT_MATO)
+			tapeRxState = TP_RX_BLOCK_FLASH;
 		else
 			rxTickCounter = TC_NO_BYTE;
 
@@ -130,7 +135,7 @@ void IifTape::PrepareBlock(BYTE *data, WORD dataLen, bool head, bool flash, bool
 			tapeRxState = TP_RX_LEADER;
 			rxTickCounter = TC_BODY_LEADER;
 			flashLoad = flash;
-			if (flashLoad && ifType == TIT_V2) {
+			if (flashLoad && (ifType == TIT_V2 || ifType == TIT_MATO)) {
 				tapeRxState = TP_RX_DATA;
 				rxTickCounter = TC_NO_BYTE;
 			}

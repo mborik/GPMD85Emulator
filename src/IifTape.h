@@ -77,6 +77,7 @@
 #define TP_RX_BYTE        11
 #define TP_RX_BLOCK       12
 #define TP_RX_BLOCK_END   13
+#define TP_RX_BLOCK_FLASH 14
 
 #define TP_TX_FF          0
 #define TP_TX_00          1
