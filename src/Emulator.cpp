@@ -650,8 +650,8 @@ void TEmulator::CpuTimerCallback()
 			}
 			// catch the tape start bit read on Mato
 			else if (model == CM_MATO && pc == 0x8F49) {
-				BYTE val1 = memory->ReadByte(pc);
-				BYTE val2 = memory->ReadByte(0x8D69);
+				val1 = memory->ReadByte(pc);
+				val2 = memory->ReadByte(0x8D69);
 				if (val1 == 0xDB && val2 == 0xC9) {
 					if (((IifTapeMato *) ifTape)->SkipReadBitOnFlash()) {
 						cpu->SetAF((WORD) FLAG_CY);
@@ -661,8 +661,8 @@ void TEmulator::CpuTimerCallback()
 			}
 			// catch the tape byte read on Mato
 			else if (model == CM_MATO && pc == 0x8EFA) {
-				BYTE val1 = memory->ReadByte(pc);
-				BYTE val2 = memory->ReadByte(0x8F10);
+				val1 = memory->ReadByte(pc);
+				val2 = memory->ReadByte(0x8F10);
 				if (val1 == 0xC5 && val2 == 0xC9) {
 					cy = ifTape->GetTapeByte((BYTE *) &byte);
 					cpu->SetAF((WORD) ((byte << 8) | (!cy ? FLAG_Z : 0)));
@@ -676,8 +676,7 @@ void TEmulator::CpuTimerCallback()
 			hl = cpu->GetHL();  // HL = start address
 			de = cpu->GetDE();  // DE = length - 1
 			tapeBlockLen = (WORD) (de + 1);
-			int pos = ifTape->GetSavedBlock(&tapeBlock);
-			tapeBlock += pos;
+			tapeBlock += ifTape->GetSavedBlock(&tapeBlock);
 
 			if (ifTape->GetTxState() == TP_TX_WAIT_HEAD && tapeBlockLen == 14) {
 				*((WORD *) tapeBlock) = (WORD) 63;
@@ -696,9 +695,9 @@ void TEmulator::CpuTimerCallback()
 
 			crc = 0;
 			for (len = 0; len < tapeBlockLen; len++) {
-				BYTE val = memory->ReadByte(hl);
-				*tapeBlock = val;
-				crc += val;
+				val3 = memory->ReadByte(hl);
+				*tapeBlock = val3;
+				crc += val3;
 				hl++;
 				tapeBlock++;
 			}

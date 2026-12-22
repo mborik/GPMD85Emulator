@@ -50,8 +50,8 @@ int IifTape::GetTapeIcon()
 bool IifTape::GetTapeByte(BYTE *byte)
 {
 	if (data && (
-		ifType != TIT_MATO && tapeRxState == TP_RX_DATA ||
-		ifType == TIT_MATO && (tapeRxState == TP_RX_PULSE_0 || tapeRxState == TP_RX_LOG_1)
+		(ifType != TIT_MATO && tapeRxState == TP_RX_DATA) ||
+		(ifType == TIT_MATO && (tapeRxState == TP_RX_PULSE_0 || tapeRxState == TP_RX_LOG_1))
 	)) {
 		*byte = *data++;
 		TapeCommand(CMD_PROGRESS, nullptr);
@@ -68,6 +68,7 @@ bool IifTape::GetTapeByte(BYTE *byte)
 		return false;
 	}
 
+	*byte = 0;
 	return true;
 }
 //---------------------------------------------------------------------------
